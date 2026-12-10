@@ -23,8 +23,9 @@ write_summary_table(
 \item{harsat_obj}{A harsat object following a call to \code{run_assessment}.}
 
 \item{output_file}{The name of the output csv file. If using NULL, the file
-will be called \code{biota_summary.csv}, \code{sediment_summary.csv} or \code{water_summary.csv}
-as appropriate. By default the file will be written to the working
+will be called \code{biota_summary.csv}, \code{sediment_summary.csv} or
+\code{water_summary.csv} as appropriate. By default the file will be written to
+the working
 directory. If a file name is provided, a path to the output file can also
 be provided (e.g. using \code{file.path}). The `output_dir`` option can also be
 used to specify the output file directory.}
@@ -35,36 +36,38 @@ appended to \code{output_dir}. The resulting output directory must already
 exist.}
 
 \item{export}{Logical. \code{TRUE} (the default) writes the summary table to a csv
-file. \code{FALSE} returns the summary table as an R object (and does not write to
-a csv file).}
+file. \code{FALSE} returns the summary table as an R object (and does not write
+to a csv file).}
 
-\item{threshold_groups}{A names list of valid thresholds that allows
-thresholds of the same 'type' to be reported together. See details.}
+\item{threshold_groups}{A list that allows thresholds that essentially
+represent the same thing (e.g. Environmental Quality Standards and
+Environmental Assessment Criteria) to be reported together. See examples.}
 
 \item{collapse_AC}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Use \code{threshold_groups}
 instead.}
 
 \item{extra_output}{A character vector specifying extra summary metrics
-to be included in the output. Currently only recognises "power" to give the
-seven power metrics computed for lognormally distributed data. Defaults to
-\code{NULL}; i.e. no extra output.}
+to be included in the output. Currently only recognises "power"
+(\code{extra_output = "power"}) which gives the
+supplementary power metrics computed for lognormally distributed data.
+Defaults to \code{NULL}; i.e. no extra output.}
 
-\item{symbology}{Experimental. A character string "default" or a user-defined
+\item{symbology}{A character string "default" or a user-defined
 function that specifies a symbology typically used to characterise the
 patterns of change in and the status of each time series. Defaults to
 \code{NULL}; i.e. no symbology. Multiple symbologies can be applied. See
 section on symbologies for more details.}
 
-\item{symbology_control}{Experimental. A named list of control options for
+\item{symbology_control}{A named list of control options for
 the symbology. See section on symbologies for more details.}
 
-\item{determinandGroups}{optional, a list specifying \code{labels} and \code{levels}
-to rename the existing determinand groups. The life of this argument is
-limited.}
+\item{determinandGroups}{Optional. A list with \code{labels} and \code{levels} that
+gives the determinand groups (as specified in the determinand reference
+table) more meaningful names for reporting purposes. The life of this
+argument is limited.}
 
-\item{timestamp}{Logical. \code{FALSE} (the detault) does nothing. \code{TRUE} outputs
-an extra column with the date and time that the summary file was created.
-Most likely only useful if you are using \code{append} (see below).}
+\item{timestamp}{Logical. \code{FALSE} (the default) does nothing. \code{TRUE} outputs
+an extra column with the date and time that the summary file was created.}
 
 \item{append}{Logical. \code{FALSE} (the default) overwrites any existing summary
 file. \code{TRUE} appends data to it, creating it if it does not yet exist.}
@@ -80,68 +83,82 @@ other types of measurement are described later.
 \subsection{Standard output}{
 
 The following columns are always present \tabular{ll}{
-\code{series} \tab Timeseries identifier. \cr
+\code{series} \tab Timeseries identifier. This is a concatenation of the
+variables \code{station_code}, \code{determinand}, \code{species} (biota), \code{tissue}
+(biota and sediment), and \code{filtration} (water).
+station code, \cr
 \tab \cr
-\code{country} \tab Country that reported the data. \cr
+\code{country} \tab Country to which the data apply; typically the country that
+reported the data. See the station input file.  \cr
 \tab \cr
-\code{station_code} \tab Identifier of the monitoring station.  \cr
+\code{station_code} \tab Identifier of the monitoring station. See the station
+input file.  \cr
 \tab \cr
-\code{station_name} \tab Name associated with the monitoring station. \cr
+\code{station_name} \tab Name associated with the monitoring station. See the
+station input file.  \cr
 \tab \cr
 \code{station_longname} \tab Long name associated with the monitoring station,
-often a more meaningful name for users. \cr
+often a more meaningful name for users. See the station input file. \cr
 \tab \cr
 \code{station_latitude} \tab Station latitude, usually a nominal position
-with sampling centred on this latitude. \cr
+with sampling centred on this latitude. See the station input file. \cr
 \tab \cr
 \code{station_longitude} \tab Station longitude, usually a nominal position
-with sampling centred on this longitude. \cr
+with sampling centred on this longitude. See the station input file. \cr
 \tab \cr
 \code{station_type} \tab Station type, usually distinguishing baseline,
-reference and impacted stations; see
-\href{https://vocab.ices.dk/?ref=177}{ICES reference codes for MSTAT}. \cr
+reference and impacted stations. See the station input file. The
+\href{https://vocab.ices.dk/?ref=177}{ICES reference codes for MSTAT} are often
+used. \cr
 \tab \cr
-\code{waterbody_type} \tab Station typography, usually distinguishing
-transitional (estuarine) waters, coastal waters and open sea; see
-\href{https://vocab.ices.dk/?ref=212}{ICES reference codes for WLTYP}. \cr
+\code{waterbody_type} \tab Station typography, usually distinguishing lakes,
+rivers, transitional (estuarine) waters, coastal waters and open sea. See
+the station input file. The
+\href{https://vocab.ices.dk/?ref=212}{ICES reference codes for WLTYP} are often
+used. \cr
 \tab \cr
-\code{determinand} \tab Contaminant, biological effect, or other response; see
-the determinand reference table or
-\href{http://vocab.ices.dk/?ref=37}{ICES reference codes for PARAM}. \cr
+\code{determinand} \tab Contaminant, biological effect, or other response. See
+the determinand reference table. The
+\href{http://vocab.ices.dk/?ref=37}{ICES reference codes for PARAM} are often
+used. \cr
 \tab \cr
-\code{determinand_group} \tab Typically a contaminant or biological effect
-group. \cr
+\code{determinand_group} \tab Typically a group of related contaminants or
+biological effects. \cr
 \tab \cr
 \code{species} \tab Species latin name (biota only). See the species reference
 table. \cr
 \tab \cr
-\code{matrix} \tab The tissue (biota) or sediment fraction (sediment) the
-measurements were made in; see the matrix reference table or
-\href{http://vocab.ices.dk/?ref=55}{ICES reference codes for MATRX}. \cr
+\code{matrix} \tab The tissue (biota) or sediment fraction (sediment) in which
+the measurements were made. See the matrix reference table. The
+\href{http://vocab.ices.dk/?ref=55}{ICES reference codes for MATRX} are often
+used. \cr
 \tab \cr
 \code{filtration} \tab Whether the samples were filtered (water only). \cr
 \tab \cr
 \code{basis} \tab Basis on which the measurements were expressed; typically W
 (wet), D (dry) or L (lipid). \cr
 \tab \cr
-\code{unit} \tab Measurement unit; see
-\href{https://vocab.ices.dk/?ref=155}{ICES reference codes for MUNIT}. \cr
+\code{unit} \tab Measurement unit. See the determinand reference table. The
+\href{https://vocab.ices.dk/?ref=155}{ICES reference codes for MUNIT} are often
+used. \cr
 \tab \cr
-\code{sex} \tab Sex of individuals (biota only); currently only provided for
+\code{sex} \tab Sex of individuals (biota only); currently only output for
 EROD time series which are assessed separately for males (M) and females
 (F). \cr
 \tab \cr
 \code{method_analysis} \tab Method of chemical analysis (biota only); currently
-only provided for PAH metabolite data; see the method_analysis reference
-table or \href{http://vocab.ices.dk/?ref=173}{ICES reference codes for METOA}.
-\cr
+only output for PAH metabolite data. See the method_analysis reference
+table. The \href{http://vocab.ices.dk/?ref=173}{ICES reference codes for METOA}
+are often used. \cr
 \tab \cr
-\code{subseries} \tab A sub-division of a time series; e.g. by sex or age. \cr
+\code{subseries} \tab A sub-division of a time series; e.g. a grouping based on
+sex or age. \cr
 \tab \cr
-\code{n_year_all} \tab The number of years of data. \cr
+\code{n_year_all} \tab The number of years of data (regardless of whether they
+were included in the statistical analysis). \cr
 \tab \cr
 \code{n_year_fit} \tab The number of years included in the statistical
-analysis; some early years might be excluded because they are
+analysis; some years might be excluded because they are
 separated from the bulk of the data by large gaps in time, or because they
 are dominated by censored values. \cr
 \tab \cr
@@ -162,26 +179,27 @@ statistical analysis. \cr
 \code{p_nonlinear_trend} \tab The significance of the nonlinear component of
 the trend. This assesses whether log concentrations changed nonlinearly
 over the monitoring period and is based on a likelihood ratio test
-that compares the smooth model with a linear model. It is only calculated
-if a smooth model is selected by AICc. \cr
+that compares the  nonlinear model with a linear model. It is only
+calculated if a nonlinear model is selected by AICc. \cr
 \tab \cr
 \code{p_linear_trend} \tab The significance of the linear component of the
 trend. This test only has a simple interpretation when the trend is linear
-(rather than smooth) in which case it assesses whether concentrations
+(rather than nonlinear) in which case it assesses whether concentrations
 changed (log-)linearly over the monitoring period. It is based on a
 likelihood ratio test that compares the linear model with the null model
-(in which only an intercept if fitted). For smooth models, the variables
-\code{p_overall_change} and \code{p_recent_change} are more relevant. \cr
+(in which only an intercept if fitted). For nonlinear models,
+\code{p_overall_change} and \code{p_recent_change} are more relevant and
+interpretable significance levels. \cr
 \tab \cr
 \code{p_overall_trend} \tab The overall significance of the trend. This
 assesses whether mean concentrations changed over the monitoring period
 and is based on a likelihood ratio test that compares the fitted model
-(smooth or linear) with the null model. For linear models
+(linear or nonlinear) with the null model. For linear models
 \code{p_overall_trend} is identical to \code{p_linear_trend}. \cr
 \tab \cr
 \code{p_overall_change} \tab Significance test of whether the mean
 concentrations at the start and end of the monitoring period were the
-same. For smooth models, \code{p_overall_change} is
+same. For nonlinear models, \code{p_overall_change} is
 based on a Wald test that compares the fitted values at the start and end
 of the monitoring period; it can be non-significant even if
 \code{p_overall_trend} is highly significant, for example if concentrations
@@ -204,20 +222,27 @@ percentage annual change of
 \code{p_recent_change} \tab This is similar to \code{p_overall_change}, but focuses
 on change in a 'recent' period rather than over the whole monitoring
 period. The definition of 'recent' comes from the argument \code{recent_trend}
-in \code{run_assessment} which has a default value of twenty years. If the
+in \link{run_assessment} which has a default value of twenty years. If the
 maximum year of data in the whole assessment is, for example, 2026, then
 the recent period would default to the twenty year period from 2007 to
 2026. \code{p_recent_change} is the significance of a test which assesses
 whether the mean concentration at the start or the recent period (or
 \code{first_year_fit} whichever is later) and the end of the recent period (or
-\code{last_year} whichever is earlier) were the same. For smooth models,
+\code{last_year} whichever is earlier) were the same. For nonlinear models,
 \code{p_recent_change} is based on Wald test that compares the fitted values at
 the start and end of the recent period. For linear models,
 \code{p_recent_change} is identical to \code{p_linear_trend} (and
-\code{p_overall_trend}). Occasionally \code{p_recent_change} is not calculated even
-though a linear of smooth model has been fitted to the data; this occurs
+\code{p_overall_trend} and \code{p_overall_change}). Occasionally \code{p_recent_change}
+is not calculated even
+though a linear or nonlinear model has been fitted to the data; this occurs
 if there are too few years of data with non-censored measurements in the
-recent period. \cr
+recent period. \if{html}{\out{<br>}}
+\strong{Note that \code{p_recent_change} is based on the same model fitted to the}
+\strong{same data as \code{p_overall_change}.} To get a \code{p_recent_change} that is
+based on a model fitted to e.g. only the last twenty years of data, you
+need to rerun the assessment having first excluded all the
+data from more than twenty years ago. Including this option as part of
+the standard harsat modelling process is on the to-do-list. \cr
 \tab \cr
 \code{recent_change} \tab An estimate of the change in mean concentration
 in the recent period (see \code{p_recent_change}). Let \eqn{t_*} be the first
@@ -295,22 +320,26 @@ Normalisation variables are provided if the data have been normalised
 (e.g. adjusted to a specified sediment size fraction or lipid
 content) using the \code{normalise} argument of \code{create_timeseries}. The variables
 are \tabular{ll}{
-\code{normaliser} \tab The variable used to normalise concentrations; see the
-determinand reference table or
-\href{http://vocab.ices.dk/?ref=37}{ICES reference codes for PARAM}. \cr
+\code{normaliser} \tab The variable used to normalise concentrations. See the
+determinand reference table. The
+\href{http://vocab.ices.dk/?ref=37}{ICES reference codes for PARAM} are often
+used. \cr
 \tab \cr
 \code{normaliser_value} \tab The value of the normaliser that concentrations
 have been normalised to. \cr
 \tab \cr
-\code{normaliser_unit} \tab The unit of \code{normaliser_value}; see
-\href{https://vocab.ices.dk/?ref=155}{ICES reference codes for MUNIT}. \cr
+\code{normaliser_unit} \tab The unit of \code{normaliser_value}. See the determinand
+reference table. The
+\href{https://vocab.ices.dk/?ref=155}{ICES reference codes for MUNIT} are often
+used. \cr
 }
 }
 
 \subsection{Thresholds}{
 
-Four variables are provided for each threshold specified (in argument \code{AC} of
-\code{run_assessment}). Specifying the \code{"EQS"} threshold, for example, would
+Four variables are provided for each threshold specified in argument \code{AC} of
+\link{run_assessment}. (These thresholds must also be in the threshold reference
+table.) Specifying the \code{"EQS"} threshold, for example, would
 produce the following variables: \tabular{ll}{
 \code{EQS_value} \tab The value of the threshold (EQS) in the same basis and
 units (and normalised in the same way) as the concentration data. \cr
@@ -330,8 +359,8 @@ are already below the EQS and \code{EQS_achieved} is set to \code{last_year}. 2)
 \code{mean_last_year} > EQS and \code{recent_change} < 0 then concentrations are
 predicted to decrease and \code{EQS_achieved} is set to the first year that the
 predicted concentration is below the EQS assuming the rate of decrease is
-given by \code{recent_change}; the year is truncated at 3000 to prevent values
-getting silly. 3) If \code{mean_last_year} > EQS and \code{recent_change} \eqn{\ge} 0
+given by \code{recent_change}; the year is truncated at 3000 to prevent
+meaningless values. 3) If \code{mean_last_year} > EQS and \code{recent_change} \eqn{\ge} 0
 then concentrations are predicted to increase and the mean concentration
 will never be below the EQS so \code{EQS_achieved} is arbitrarily set to 3000. 4)
 If \code{mean_last_year} > EQS and no trend is estimated then \code{EQS_achieved}
@@ -372,7 +401,7 @@ variables which will usually be  \tabular{ll}{
 
 Power metrics are produced if \code{extra_output = "power"}. The power
 metrics depend on three parameters which can be set using the \code{control}
-argument of \code{run_assessment}. They are \code{target_power}, \code{target_trend} and
+argument of \link{run_assessment}. They are \code{target_power}, \code{target_trend} and
 \code{size} which have default values of 90\%, 5\% and 5\% respectively. The metrics
 are \tabular{ll}{
 \code{power_dt_obs} \tab The percentage annual increase in concentration
@@ -417,13 +446,17 @@ writes it to a csv file. The summary includes:
 \itemize{
 \item meta-data such as the monitoring location and number of years of data for
 each time series
+\item the temporal trend assessments (p-values and trend estimates for full and
+recent periods)
+\item the status assessments (reported if thresholds have been specified)
 \item the fitted values in the last monitoring year with associated upper
 one-sided 95\% confidence limits
-\item the trend assessments (p-values and trend estimates)
-\item the status assessments (if there any thresholds)
+\item (optionally) power metrics associated with the trend assessment
 \item (optionally) a symbology summarising the trend (shape) and status (colour)
-of each time series. This is experimental.
-}
+of each time series
+}\if{html}{\out{
+<br>
+}}
 }
 \section{Symbologies}{
 
