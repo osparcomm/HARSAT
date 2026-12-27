@@ -342,7 +342,7 @@ ctsm.web.AC <- function(assessment_ob, classification) {
 #'    \tab \cr  
 #'    `first_year_all` \tab First year with data. \cr
 #'    \tab \cr
-#'    `n_year_fit` \tab First year included in the statistical analysis. \cr
+#'    `first_year_fit` \tab First year included in the statistical analysis. \cr
 #'    \tab \cr
 #'    `last_year_fit` \tab Last year of data; this is always included in the 
 #'    statistical analysis. \cr
@@ -388,7 +388,7 @@ ctsm.web.AC <- function(assessment_ob, classification) {
 #'    concentration between `first_year_fit` and `last_year` assuming the 
 #'    trend in concentration is log-linear. More formally, it corresponds to a 
 #'    percentage annual change of 
-#'    \deqn{100 (exp (overall\_change / 100) - 1))} \cr
+#'    \deqn{100 (exp (overall\_change / 100) - 1)} \cr
 #'    \tab \cr
 #'    `p_recent_change` \tab This is similar to `p_overall_change`, but focuses 
 #'    on change in a 'recent' period rather than over the whole monitoring 
@@ -426,7 +426,7 @@ ctsm.web.AC <- function(assessment_ob, classification) {
 #'    concentration in the recent period assuming the trend in concentration is 
 #'    log-linear.  More formally, it corresponds to a percentage 
 #'    annual change of 
-#'    \deqn{100 (exp (recent\_change / 100) - 1))} \cr
+#'    \deqn{100 (exp (recent\_change / 100) - 1)} \cr
 #'    \tab \cr
 #'    `detectable_trend` \tab A measure of the power of the time series to 
 #'    detect changes over time. This is the annual change in log concentration 
@@ -437,7 +437,7 @@ ctsm.web.AC <- function(assessment_ob, classification) {
 #'    concentration detectable with 90% power in 10 years of annual monitoring.  
 #'    More formally, it corresponds to an annual percentage 
 #'    increase or decrease detectable with 90% power of respectively
-#'    \deqn{100 exp (\pm detectable\_trend / 100) - 1))} \cr  
+#'    \deqn{100 exp (\pm detectable\_trend / 100) - 1)} \cr  
 #'    \tab \cr
 #'    `mean_last_year` \tab The fitted mean concentration in `last_year`. If 
 #'    a parametric model cannot be fitted (`n_year_positive` \eqn{\le} 2), then 
