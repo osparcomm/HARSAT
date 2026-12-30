@@ -36,7 +36,7 @@ report_assessment(
 
 - output_file:
 
-  An alterntive file name to override the default. This is currently
+  An alternative file name to override the default. This is currently
   only implemented for a single report. If not supplied, the .html
   extension will be added.
 

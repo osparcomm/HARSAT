@@ -6,15 +6,20 @@ writes it to a csv file. The summary includes:
 - meta-data such as the monitoring location and number of years of data
   for each time series
 
+- the temporal trend assessments (p-values and trend estimates for full
+  and recent periods)
+
+- the status assessments (reported if thresholds have been specified)
+
 - the fitted values in the last monitoring year with associated upper
   one-sided 95% confidence limits
 
-- the trend assessments (p-values and trend estimates)
-
-- the status assessments (if there any thresholds)
+- (optionally) power metrics associated with the trend assessment
 
 - (optionally) a symbology summarising the trend (shape) and status
-  (colour) of each time series. This is experimental.
+  (colour) of each time series
+
+  
 
 ## Usage
 
@@ -65,8 +70,9 @@ write_summary_table(
 
 - threshold_groups:
 
-  A names list of valid thresholds that allows thresholds of the same
-  'type' to be reported together. See details.
+  A list that allows thresholds that essentially represent the same
+  thing (e.g. Environmental Quality Standards and Environmental
+  Assessment Criteria) to be reported together. See examples.
 
 - collapse_AC:
 
@@ -75,32 +81,35 @@ write_summary_table(
 - extra_output:
 
   A character vector specifying extra summary metrics to be included in
-  the output. Currently only recognises "power" to give the seven power
-  metrics computed for lognormally distributed data. Defaults to `NULL`;
-  i.e. no extra output.
+  the output. Currently only recognises "power"
+  (`extra_output = "power"`) which gives the supplementary power metrics
+  computed for lognormally distributed data. Defaults to `NULL`; i.e. no
+  extra output.
 
 - symbology:
 
-  Experimental. A character string "default" or a user-defined function
-  that specifies a symbology typically used to characterise the patterns
-  of change in and the status of each time series. Defaults to `NULL`;
-  i.e. no symbology. Multiple symbologies can be applied. See details.
+  A character string "default" or a user-defined function that specifies
+  a symbology typically used to characterise the patterns of change in
+  and the status of each time series. Defaults to `NULL`; i.e. no
+  symbology. Multiple symbologies can be applied. See section on
+  symbologies for more details.
 
 - symbology_control:
 
-  Experimental. A named list of control options for the symbology. See
-  details.
+  A named list of control options for the symbology. See section on
+  symbologies for more details.
 
 - determinandGroups:
 
-  optional, a list specifying `labels` and `levels` to rename the
-  existing determinand groups. The life of this argument is limited.
+  Optional. A list with `labels` and `levels` that gives the determinand
+  groups (as specified in the determinand reference table) more
+  meaningful names for reporting purposes. The life of this argument is
+  limited.
 
 - timestamp:
 
-  Logical. `FALSE` (the detault) does nothing. `TRUE` outputs an extra
-  column with the date and time that the summary file was created. Most
-  likely only useful if you are using `append` (see below).
+  Logical. `FALSE` (the default) does nothing. `TRUE` outputs an extra
+  column with the date and time that the summary file was created.
 
 - append:
 
@@ -109,14 +118,141 @@ write_summary_table(
 
 ## Value
 
-a summary object, when `export` is `FALSE`
+A data frame (`export = FALSE`) or a csv file (`export = TRUE`)
+summarising the assessment of each time series. The (compartment
+specific) variables that are always present are described first. Other
+variables related to regions, normalisation, thresholds, symbologies and
+power are described later. For simplicity, the statistical metrics
+assume the data are concentrations that are assessed on the log-scale.
+Adjustments for other types of measurement are described later.
 
-## Default symbology
+### Standard output
+
+The following columns are always present
+
+[TABLE]
+
+### Regions
+
+Regional variables are provided if they are supplied in the station
+input file (and correctly picked up using the `control` argument of
+`read_data`). The following columns appear by default for
+
+|  |  |
+|----|----|
+| OSPAR assessments |  |
+|  | `OSPAR_region` |
+| [OSPAR region](https://odims.ospar.org/en/submissions/ospar_regions_2017_01/) where the monitoring station is located |  |
+|  | `OSPAR_subregion` |
+| [OSPAR MIME subregion](https://odims.ospar.org/en/submissions/ospar_assessment_areas_2017_05/) |  |
+|  |  |
+|  |  |
+|  | HELCOM assessments |
+|  |  |
+| `HELCOM_subbasin` | HELCOM sub-basin where the monitoring station is located |
+|  |  |
+| `HELCOM_L3` | HELCOM L3 area |
+|  |  |
+| `HELCOM_L4` | HELCOM L4 area |
+|  |  |
+|  |  |
+|  |  |
+| AMAP assessments |  |
+|  | `AMAP_arctic_lme` |
+| AMAP Arctic large marine ecosystem where the monitoring station is located |  |
+
+### Normalisation
+
+Normalisation variables are provided if the data have been normalised
+(e.g. adjusted to a specified sediment size fraction or lipid content)
+using the `normalise` argument of `create_timeseries`. The variables are
+
+|  |  |
+|----|----|
+| `normaliser` | The variable used to normalise concentrations. See the determinand reference table. The [ICES reference codes for PARAM](http://vocab.ices.dk/?ref=37) are often used. |
+|  |  |
+| `normaliser_value` | The value of the normaliser that concentrations have been normalised to. |
+|  |  |
+| `normaliser_unit` | The unit of `normaliser_value`. See the determinand reference table. The [ICES reference codes for MUNIT](https://vocab.ices.dk/?ref=155) are often used. |
+
+### Thresholds
+
+Four variables are provided for each threshold specified in argument
+`AC` of
+[run_assessment](http://osparcomm.github.io/HARSAT/reference/run_assessment.md).
+(These thresholds must also be in the threshold reference table.)
+Specifying the `"EQS"` threshold, for example, would produce the
+following variables:
+
+|  |  |
+|----|----|
+| `EQS_value` | The value of the threshold (EQS) in the same basis and units (and normalised in the same way) as the concentration data. |
+|  |  |
+| `EQS_diff` | The difference between `climit_last_year` and `EQS_value`. Negative values correspond to mean concentrations in the last monitoring year that were significantly (p \< 0.05) below the threshold (EQS). If a parametric model cannot be fitted, then an ad-hoc comparison is made by calculating the difference between `mean_last_year` and `EQS_value`; however, no statistical significance can be inferred from this. |
+|  |  |
+| `EQS_achieved` | The first year (moving forward) in which the mean concentration is predicted to be below the threshold (EQS). This is only calculated if a parametric model has been fitted. Four cases are considered. 1) If `mean_last_year` \\\le\\ EQS, then concentrations are already below the EQS and `EQS_achieved` is set to `last_year`. 2) If `mean_last_year` \> EQS and `recent_change` \< 0 then concentrations are predicted to decrease and `EQS_achieved` is set to the first year that the predicted concentration is below the EQS assuming the rate of decrease is given by `recent_change`; the year is truncated at 3000 to prevent meaningless values. 3) If `mean_last_year` \> EQS and `recent_change` \\\ge\\ 0 then concentrations are predicted to increase and the mean concentration will never be below the EQS so `EQS_achieved` is arbitrarily set to 3000. 4) If `mean_last_year` \> EQS and no trend is estimated then `EQS_achieved` is left blank. |
+|  |  |
+| `EQS_below` | The result of a non-parametric test of whether mean concentrations are below the threshold (EQS). This is a one-sided sign-test using the last five monitoring years. It provides a non-parametric alternative to the parametric test of status based on *cl_last_year* and is particularly useful when the data are dominated by censored measurements and a parametric model can't be fitted. |
+
+When thresholds have been grouped (using argument `threshold_groups`), a
+fifth variable is produced. For example, suppose "EAC" is the name of a
+group which comprises thresholds "EAC", "ERL", "EQS" and "FEQG" (see
+examples). Then the fifth variable would be
+
+|  |  |
+|----|----|
+| `EAC_type` ` ` | The name of the threshold used (e.g. "EAC", "ERL", "EQS" or "FEQG") |
+
+### Symbologies
+
+Symbology variables are provided if the `symbology` argument is used.
+The symbology variables can be many and varied (depending on the
+user-specification) and the options available are fully described in the
+main section on Symbologies further below. However, to illustrate, if
+the default symbology is used (`symbology = "default"`) then there are
+two symbology variables which will usually be
+
+|          |                                                        |
+|----------|--------------------------------------------------------|
+| `shape`  | A 'shape' categorising the fitted trend.               |
+|          |                                                        |
+| `colour` | A 'colour' categorising the status of the time series. |
+
+### Power
+
+Power metrics are produced if `extra_output = "power"`. The power
+metrics depend on three parameters which can be set using the `control`
+argument of
+[run_assessment](http://osparcomm.github.io/HARSAT/reference/run_assessment.md).
+They are `target_power`, `target_trend` and `size` which have default
+values of 90%, 5% and 5% respectively. The metrics are
+
+|  |  |
+|----|----|
+| `power_dt_obs` | The percentage annual increase in concentration detectable with `target_power` by a two-sided test at the `size` significance level given the observed pattern of monitoring (i.e. same years and number of samples per year as the time series) |
+|  |  |
+| `power_dt_seq` | The percentage annual increase in concentration detectable with `target_power` by a two-sided test at the `size` significance level assuming that any gaps in the time series have also been monitored (i.e. sequential monitoring from `first_year_all` to `last_year`) |
+|  |  |
+| `power_dt_ten` | The percentage annual increase in concentration detectable with `target_power` by a two-sided test at the `size` significance level assuming ten years of sequential monitoring |
+|  |  |
+| `power_ny_seq` | The number of sequential years of monitoring required to detect a `target_trend` annual increase in concentration with `target_power` by a two-sided test at the `size` significance level |
+|  |  |
+| `power_pw_obs` | The power of detecting a `target_trend` annual increase in concentration using a two-sided test at the `size` significance level given the observed pattern of monitoring |
+|  |  |
+| `power_pw_seq` | The power of detecting a `target_trend` annual increase in concentration using a two-sided test at the `size` significance level assuming that any gaps in the time series have also been monitored |
+|  |  |
+| `power_pw_ten` | The power of detecting a `target_trend` annual increase in concentration using a two-sided test at the `size` significance level assuming ten years of sequential monitoring |
+
+  
+
+## Symbologies
+
+### Default symbology
 
 `symbology = "default"` calls a pre-defined symbology that generates a
-'shape' and a 'colour' to characterise the status of each time series.
-Its behaviour is controlled using `symbology_control`, a named list with
-the following elements:
+'shape' and a 'colour' to characterise the trend and status of each time
+series. Its behaviour is controlled using `symbology_control`, a named
+list with the following elements:
 
 - `shape`: a list with names `none`, `mean`, `flat`, `up`, `down` giving
   the shape associated with each pattern of change. Here, `none`
@@ -156,7 +292,7 @@ the following elements:
   the names of the symbology columns in the summary table to be
   adjusted; this can be important if multiple symbologies are applied
 
-## Custom symbologies
+### Custom symbologies:
 
 Users can apply custom symbologies by letting `symbology` be a
 user-supplied function of the form `fn(summary, info, control)` where:
@@ -184,14 +320,14 @@ summary table.
 
 See the examples for more inspiration.
 
-## Multiple symbologies
+### Multiple symbologies:
 
 Multiple symbologies can be applied by specifying a named list whch can
 be a mixture of default symbologies and custom symbologies.
 `symbology_control` must then be a named list (with the same names)
 giving control information for each symbology. It is important to ensure
 that each symbology gives output columns with different names. See
-examples.
+examples.  
 
 ## Examples
 
