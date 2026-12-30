@@ -191,17 +191,22 @@ ctsm.web.AC <- function(assessment_ob, classification) {
 #'
 #' * meta-data such as the monitoring location and number of years of data for
 #' each time series
+#' * the temporal trend assessments (p-values and trend estimates for full and
+#' recent periods)
+#' * the status assessments (reported if thresholds have been specified)
 #' * the fitted values in the last monitoring year with associated upper
 #' one-sided 95% confidence limits
-#' * the trend assessments (p-values and trend estimates)
-#' * the status assessments (if there any thresholds)
+#' * (optionally) power metrics associated with the trend assessment
 #' * (optionally) a symbology summarising the trend (shape) and status (colour)
-#' of each time series. This is experimental. 
+#' of each time series 
+#' 
+#' <br>
 #'
 #' @param harsat_obj A harsat object following a call to `run_assessment`.
 #' @param output_file The name of the output csv file. If using NULL, the file
-#'   will be called `biota_summary.csv`, `sediment_summary.csv` or `water_summary.csv`
-#'   as appropriate. By default the file will be written to the working
+#'   will be called `biota_summary.csv`, `sediment_summary.csv` or 
+#'   `water_summary.csv` as appropriate. By default the file will be written to 
+#'   the working
 #'   directory. If a file name is provided, a path to the output file can also
 #'   be provided (e.g. using `file.path`). The `output_dir`` option can also be
 #'   used to specify the output file directory.
@@ -210,40 +215,404 @@ ctsm.web.AC <- function(assessment_ob, classification) {
 #'   appended to `output_dir`. The resulting output directory must already
 #'   exist.
 #' @param export Logical. `TRUE` (the default) writes the summary table to a csv
-#'   file. `FALSE` returns the summary table as an R object (and does not write to
-#'   a csv file).
-#' @param threshold_groups A names list of valid thresholds that allows 
-#'   thresholds of the same 'type' to be reported together. See details.
+#'   file. `FALSE` returns the summary table as an R object (and does not write 
+#'   to a csv file).
+#' @param threshold_groups A list that allows thresholds that essentially 
+#'   represent the same thing (e.g. Environmental Quality Standards and 
+#'   Environmental Assessment Criteria) to be reported together. See examples.
 #' @param collapse_AC `r lifecycle::badge("deprecated")` Use `threshold_groups` 
 #'   instead.  
 #' @param extra_output A character vector specifying extra summary metrics 
-#'   to be included in the output. Currently only recognises "power" to give the 
-#'   seven power metrics computed for lognormally distributed data. Defaults to 
-#'   `NULL`; i.e. no extra output. 
-#' @param symbology Experimental. A character string "default" or a user-defined 
+#'   to be included in the output. Currently only recognises "power" 
+#'   (`extra_output = "power"`) which gives the 
+#'   supplementary power metrics computed for lognormally distributed data. 
+#'   Defaults to `NULL`; i.e. no extra output. 
+#' @param symbology A character string "default" or a user-defined 
 #'   function that specifies a symbology typically used to characterise the 
 #'   patterns of change in and the status of each time series. Defaults to 
 #'   `NULL`; i.e. no symbology. Multiple symbologies can be applied. See 
-#'   details.
-#' @param symbology_control Experimental. A named list of control options for 
-#'   the symbology. See details.
-#' @param determinandGroups optional, a list specifying `labels` and `levels`
-#'   to rename the existing determinand groups. The life of this argument is 
-#'   limited.
-#' @param timestamp Logical. `FALSE` (the detault) does nothing. `TRUE` outputs
+#'   section on symbologies for more details.
+#' @param symbology_control A named list of control options for 
+#'   the symbology. See section on symbologies for more details.
+#' @param determinandGroups Optional. A list with `labels` and `levels` that 
+#'   gives the determinand groups (as specified in the determinand reference 
+#'   table) more meaningful names for reporting purposes. The life of this 
+#'   argument is limited.
+#' @param timestamp Logical. `FALSE` (the default) does nothing. `TRUE` outputs
 #'   an extra column with the date and time that the summary file was created. 
-#'   Most likely only useful if you are using `append` (see below). 
 #' @param append Logical. `FALSE` (the default) overwrites any existing summary
 #'   file. `TRUE` appends data to it, creating it if it does not yet exist.
 #'
-#' @returns a summary object, when `export` is `FALSE`
+#' @returns A data frame (`export = FALSE`) or a csv file (`export = TRUE`) 
+#' summarising the assessment of each time series. The (compartment specific) 
+#' variables that are always present are described first. Other variables 
+#' related to regions, normalisation, thresholds, symbologies and power are
+#' described later. For simplicity, the statistical metrics assume the 
+#' data are concentrations that are assessed on the log-scale. Adjustments for 
+#' other types of measurement are described later. 
+#'
+#' ## Standard output
 #' 
-#' @section Default symbology:
+#' The following columns are always present \tabular{ll}{
+#'    `series` \tab Timeseries identifier. This is a concatenation of the 
+#'    variables `station_code`, `determinand`, `species` (biota), `tissue` 
+#'    (biota and sediment), and `filtration` (water).   
+#'    station code, \cr
+#'    \tab \cr
+#'    `country` \tab Country to which the data apply; typically the country that
+#'    reported the data. See the station input file.  \cr
+#'    \tab \cr
+#'    `station_code` \tab Identifier of the monitoring station. See the station 
+#'    input file.  \cr
+#'    \tab \cr
+#'    `station_name` \tab Name associated with the monitoring station. See the
+#'    station input file.  \cr
+#'    \tab \cr
+#'    `station_longname` \tab Long name associated with the monitoring station, 
+#'    often a more meaningful name for users. See the station input file. \cr 
+#'    \tab \cr
+#'    `station_latitude` \tab Station latitude, usually a nominal position
+#'    with sampling centred on this latitude. See the station input file. \cr
+#'    \tab \cr
+#'    `station_longitude` \tab Station longitude, usually a nominal position
+#'    with sampling centred on this longitude. See the station input file. \cr
+#'    \tab \cr
+#'    `station_type` \tab Station type, usually distinguishing baseline, 
+#'    reference and impacted stations. See the station input file. The 
+#'    [ICES reference codes for MSTAT](https://vocab.ices.dk/?ref=177) are often
+#'    used. \cr
+#'    \tab \cr
+#'    `waterbody_type` \tab Station typography, usually distinguishing lakes, 
+#'    rivers, transitional (estuarine) waters, coastal waters and open sea. See 
+#'    the station input file. The 
+#'    [ICES reference codes for WLTYP](https://vocab.ices.dk/?ref=212) are often
+#'    used. \cr
+#'    \tab \cr
+#'    `determinand` \tab Contaminant, biological effect, or other response. See
+#'    the determinand reference table. The 
+#'    [ICES reference codes for PARAM](http://vocab.ices.dk/?ref=37) are often 
+#'    used. \cr
+#'    \tab \cr
+#'    `determinand_group` \tab Typically a group of related contaminants or 
+#'    biological effects. \cr
+#'    \tab \cr
+#'    `species` \tab Species latin name (biota only). See the species reference 
+#'    table. \cr
+#'    \tab \cr
+#'    `matrix` \tab The tissue (biota) or sediment fraction (sediment) in which
+#'    the measurements were made. See the matrix reference table. The  
+#'    [ICES reference codes for MATRX](http://vocab.ices.dk/?ref=55) are often
+#'    used. \cr
+#'    \tab \cr
+#'    `filtration` \tab Whether the samples were filtered (water only). \cr
+#'    \tab \cr
+#'    `basis` \tab Basis on which the measurements were expressed; typically W
+#'    (wet), D (dry) or L (lipid). \cr
+#'    \tab \cr 
+#'    `unit` \tab Measurement unit. See the determinand reference table. The
+#'    [ICES reference codes for MUNIT](https://vocab.ices.dk/?ref=155) are often
+#'    used. \cr
+#'    \tab \cr
+#'    `sex` \tab Sex of individuals (biota only); currently only output for 
+#'    EROD time series which are assessed separately for males (M) and females 
+#'    (F). \cr 
+#'    \tab \cr
+#'    `method_analysis` \tab Method of chemical analysis (biota only); currently 
+#'    only output for PAH metabolite data. See the method_analysis reference
+#'    table. The [ICES reference codes for METOA](http://vocab.ices.dk/?ref=173) 
+#'    are often used. \cr
+#'    \tab \cr
+#'    `subseries` \tab A sub-division of a time series; e.g. a grouping based on 
+#'    sex or age. \cr
+#'    \tab \cr
+#'    `n_year_all` \tab The number of years of data (regardless of whether they
+#'    were included in the statistical analysis). \cr
+#'    \tab \cr
+#'    `n_year_fit` \tab The number of years included in the statistical 
+#'    analysis; some years might be excluded because they are 
+#'    separated from the bulk of the data by large gaps in time, or because they 
+#'    are dominated by censored values. \cr
+#'    \tab \cr
+#'    `n_year_positive` \tab The number of years included in the statistical 
+#'    analysis that have at least one non-censored measurement (i.e. above the 
+#'    limit of detection or quantification). `n_year_positive` controls the 
+#'    complexity of the fitted model. In particular, a parametric model is 
+#'    only fitted if `n_year_positive` \eqn{\ge} 3 and trends are only assessed
+#'    if `n_year_positive` \eqn{\ge} 5. \cr
+#'    \tab \cr  
+#'    `first_year_all` \tab First year with data. \cr
+#'    \tab \cr
+#'    `first_year_fit` \tab First year included in the statistical analysis. \cr
+#'    \tab \cr
+#'    `last_year_fit` \tab Last year of data; this is always included in the 
+#'    statistical analysis. \cr
+#'    \tab \cr
+#'    `p_nonlinear_trend` \tab The significance of the nonlinear component of 
+#'    the trend. This assesses whether log concentrations changed nonlinearly 
+#'    over the monitoring period and is based on a likelihood ratio test 
+#'    that compares the  nonlinear model with a linear model. It is only 
+#'    calculated if a nonlinear model is selected by AICc. \cr
+#'    \tab \cr
+#'    `p_linear_trend` \tab The significance of the linear component of the 
+#'    trend. This test only has a simple interpretation when the trend is linear 
+#'    (rather than nonlinear) in which case it assesses whether concentrations 
+#'    changed (log-)linearly over the monitoring period. It is based on a 
+#'    likelihood ratio test that compares the linear model with the null model 
+#'    (in which only an intercept if fitted). For nonlinear models, 
+#'    `p_overall_change` and `p_recent_change` are more relevant and 
+#'    interpretable significance levels. \cr
+#'    \tab \cr
+#'    `p_overall_trend` \tab The overall significance of the trend. This 
+#'    assesses whether mean concentrations changed over the monitoring period 
+#'    and is based on a likelihood ratio test that compares the fitted model 
+#'    (linear or nonlinear) with the null model. For linear models 
+#'    `p_overall_trend` is identical to `p_linear_trend`. \cr
+#'    \tab \cr
+#'    `p_overall_change` \tab Significance test of whether the mean 
+#'    concentrations at the start and end of the monitoring period were the 
+#'    same. For nonlinear models, `p_overall_change` is 
+#'    based on a Wald test that compares the fitted values at the start and end 
+#'    of the monitoring period; it can be non-significant even if 
+#'    `p_overall_trend` is highly significant, for example if concentrations 
+#'    increased and then decreased by the same amount. For linear models 
+#'    `p_overall_change` is identical to `p_linear_trend` (and 
+#'    `p_overall_trend`). \cr
+#'    \tab \cr
+#'    `overall_change` \tab An estimate of the change in mean concentration 
+#'    between the start and end of the monitoring period. It is given by: 
+#'    \deqn{overall\_change = 100 (\hat y_N - \hat y_1) / (t_N - t_1)}
+#'    where \eqn{\hat y_1} and \eqn{\hat y_N} are the fitted mean log 
+#'    concentrations in `first_year_fit` and `last_year` and \eqn{t_1} and 
+#'    \eqn{t_N} are `first_year_fit` and `last_year` respectively. Loosely, 
+#'    `overall_change` can be interpreted as the percentage annual change in 
+#'    concentration between `first_year_fit` and `last_year` assuming the 
+#'    trend in concentration is log-linear. More formally, it corresponds to a 
+#'    percentage annual change of 
+#'    \deqn{100 (exp (overall\_change / 100) - 1)} \cr
+#'    \tab \cr
+#'    `p_recent_change` \tab This is similar to `p_overall_change`, but focuses 
+#'    on change in a 'recent' period rather than over the whole monitoring 
+#'    period. The definition of 'recent' comes from the argument `recent_trend` 
+#'    in [run_assessment] which has a default value of twenty years. If the 
+#'    maximum year of data in the whole assessment is, for example, 2026, then 
+#'    the recent period would default to the twenty year period from 2007 to 
+#'    2026. `p_recent_change` is the significance of a test which assesses 
+#'    whether the mean concentration at the start or the recent period (or 
+#'    `first_year_fit` whichever is later) and the end of the recent period (or 
+#'    `last_year` whichever is earlier) were the same. For nonlinear models, 
+#'    `p_recent_change` is based on Wald test that compares the fitted values at 
+#'    the start and end of the recent period. For linear models, 
+#'    `p_recent_change` is identical to `p_linear_trend` (and 
+#'    `p_overall_trend` and `p_overall_change`). Occasionally `p_recent_change` 
+#'    is not calculated even
+#'    though a linear or nonlinear model has been fitted to the data; this occurs 
+#'    if there are too few years of data with non-censored measurements in the 
+#'    recent period. <br>
+#'    **Note that `p_recent_change` is based on the same model fitted to the** 
+#'    **same data as `p_overall_change`.** To get a `p_recent_change` that is 
+#'    based on a model fitted to e.g. only the last twenty years of data, you 
+#'    need to rerun the assessment having first excluded all the 
+#'    data from more than twenty years ago. Including this option as part of 
+#'    the standard harsat modelling process is on the to-do-list. \cr
+#'    \tab \cr
+#'    `recent_change` \tab An estimate of the change in mean concentration 
+#'    in the recent period (see `p_recent_change`). Let \eqn{t_*} be the first 
+#'    year in the recent period (or `first_year_fit` whichever is later) and let
+#'    \eqn{t_N} be `last_year`. Then  
+#'    \deqn{recent\_change = 100 (\hat y_N - \hat y_*) / (t_N - t_*)}
+#'    where \eqn{\hat y_*} and \eqn{\hat y_N} are the fitted mean log 
+#'    concentrations in \eqn{t_*} and \eqn{t_N} respectively. Loosely, 
+#'    `recent_change` can be interpreted as the percentage annual change in 
+#'    concentration in the recent period assuming the trend in concentration is 
+#'    log-linear.  More formally, it corresponds to a percentage 
+#'    annual change of 
+#'    \deqn{100 (exp (recent\_change / 100) - 1)} \cr
+#'    \tab \cr
+#'    `detectable_trend` \tab A measure of the power of the time series to 
+#'    detect changes over time. This is the annual change in log concentration 
+#'    (multiplied by 100) that would be detected with 90% power based on a 
+#'    (two-sided) test at the 5% significance level given 10 years of annual 
+#'    monitoring and variability typical of the time series. Loosely, 
+#'    `detectable_trend` can be interpreted as the percentage annual change in 
+#'    concentration detectable with 90% power in 10 years of annual monitoring.  
+#'    More formally, it corresponds to an annual percentage 
+#'    increase or decrease detectable with 90% power of respectively
+#'    \deqn{100 exp (\pm detectable\_trend / 100) - 1)} \cr  
+#'    \tab \cr
+#'    `mean_last_year` \tab The fitted mean concentration in `last_year`. If 
+#'    a parametric model cannot be fitted (`n_year_positive` \eqn{\le} 2), then 
+#'    an ad-hoc metric of 'level' is provided by the 
+#'    maximum annual contaminant index (typically the back-transformed median
+#'    log-concentration) in the last two monitoring years. \cr
+#'    \tab \cr 
+#'    `climit_last_year` \tab The upper one-sided 95% confidence limit on the 
+#'    fitted mean concentration in `last_year`. \cr
+#' }
+#'
+#' ## Regions
+#'
+#' Regional variables are provided if they are supplied in the station input 
+#' file (and correctly picked up using the `control` argument of `read_data`). 
+#' The following columns appear by default for \tabular{ll}{
+#'   OSPAR assessments \cr
+#'   \tab \cr
+#'   `OSPAR_region` \tab 
+#'   [OSPAR region](https://odims.ospar.org/en/submissions/ospar_regions_2017_01/) 
+#'   where the monitoring station is located \cr
+#'   \tab \cr
+#'   `OSPAR_subregion` \tab 
+#'   [OSPAR MIME subregion](https://odims.ospar.org/en/submissions/ospar_assessment_areas_2017_05/) 
+#'   \cr
+#'   \tab \cr
+#'   \tab \cr
+#'   \tab \cr
+#'   HELCOM assessments \cr
+#'   \tab \cr
+#'   `HELCOM_subbasin` \tab HELCOM sub-basin where the monitoring station is 
+#'   located \cr
+#'   \tab \cr
+#'   `HELCOM_L3` \tab HELCOM L3 area \cr
+#'   \tab \cr
+#'   `HELCOM_L4` \tab HELCOM L4 area \cr
+#'   \tab \cr
+#'   \tab \cr
+#'   \tab \cr
+#'   AMAP assessments \cr
+#'   \tab \cr
+#'   `AMAP_arctic_lme` \tab AMAP Arctic large marine ecosystem where the 
+#'   monitoring station is located \cr
+#' }
+#' 
+#' ## Normalisation
+#' 
+#' Normalisation variables are provided if the data have been normalised 
+#' (e.g. adjusted to a specified sediment size fraction or lipid 
+#' content) using the `normalise` argument of `create_timeseries`. The variables
+#' are \tabular{ll}{
+#'   `normaliser` \tab The variable used to normalise concentrations. See the  
+#'    determinand reference table. The 
+#'    [ICES reference codes for PARAM](http://vocab.ices.dk/?ref=37) are often
+#'    used. \cr
+#'    \tab \cr
+#'    `normaliser_value` \tab The value of the normaliser that concentrations 
+#'    have been normalised to. \cr 
+#'    \tab \cr
+#'    `normaliser_unit` \tab The unit of `normaliser_value`. See the determinand
+#'    reference table. The 
+#'    [ICES reference codes for MUNIT](https://vocab.ices.dk/?ref=155) are often
+#'    used. \cr
+#' }
+#'
+#' ## Thresholds
+#' 
+#' Four variables are provided for each threshold specified in argument `AC` of 
+#' [run_assessment]. (These thresholds must also be in the threshold reference
+#' table.) Specifying the `"EQS"` threshold, for example, would 
+#' produce the following variables: \tabular{ll}{
+#'   `EQS_value` \tab The value of the threshold (EQS) in the same basis and 
+#'   units (and normalised in the same way) as the concentration data. \cr
+#'   \tab \cr 
+#'   `EQS_diff` \tab The difference between `climit_last_year` and `EQS_value`. 
+#'   Negative values correspond to mean concentrations in the last monitoring 
+#'   year that were significantly (p < 0.05) below the threshold (EQS). If a 
+#'   parametric model cannot be fitted, then an ad-hoc comparison is made by 
+#'   calculating the difference between `mean_last_year` and `EQS_value`; 
+#'   however, no statistical significance can be inferred from this. \cr
+#'   \tab \cr
+#'   `EQS_achieved` \tab The first year (moving forward) in which the mean 
+#'   concentration is predicted to be below the threshold (EQS). 
+#'   This is only calculated if a parametric model has been fitted. Four cases
+#'   are considered. 1) If `mean_last_year` \eqn{\le} EQS, then concentrations 
+#'   are already below the EQS and `EQS_achieved` is set to `last_year`. 2) If 
+#'   `mean_last_year` > EQS and `recent_change` < 0 then concentrations are 
+#'   predicted to decrease and `EQS_achieved` is set to the first year that the 
+#'   predicted concentration is below the EQS assuming the rate of decrease is 
+#'   given by `recent_change`; the year is truncated at 3000 to prevent 
+#'   meaningless values. 3) If `mean_last_year` > EQS and `recent_change` \eqn{\ge} 0
+#'   then concentrations are predicted to increase and the mean concentration 
+#'   will never be below the EQS so `EQS_achieved` is arbitrarily set to 3000. 4) 
+#'   If `mean_last_year` > EQS and no trend is estimated then `EQS_achieved` 
+#'   is left blank. \cr
+#'   \tab \cr
+#'   `EQS_below` \tab The result of a non-parametric test of whether mean 
+#'   concentrations are below the threshold (EQS). This is a one-sided sign-test
+#'   using the last five monitoring years. It provides a non-parametric 
+#'   alternative to the parametric test of status based on *cl_last_year* and is 
+#'   particularly useful when the data are dominated by censored measurements
+#'   and a parametric model can't be fitted. \cr
+#' }
+#' 
+#' When thresholds have been grouped (using argument `threshold_groups`), a 
+#' fifth variable is produced. For example, suppose "EAC" is the name of a  
+#' group which comprises thresholds "EAC", "ERL", "EQS" and "FEQG" (see 
+#' examples). Then the fifth variable would be \tabular{ll}{
+#'   `EAC_type` \verb{   } \tab The name of the threshold used (e.g. "EAC", "ERL", "EQS" 
+#'   or "FEQG") \cr
+#' }
+#' 
+#' ## Symbologies
+#' 
+#' Symbology variables are provided if the `symbology` argument is used.  
+#' The symbology variables can be many and varied (depending on the 
+#' user-specification) and the options available are fully described in the main
+#' section on Symbologies further below. However, to illustrate, if the default 
+#' symbology is used (`symbology = "default"`) then there are two symbology 
+#' variables which will usually be  \tabular{ll}{
+#'   `shape` \tab A 'shape' categorising the fitted trend. \cr
+#'   \tab \cr
+#'   `colour` \tab A 'colour' categorising the status of the time series. \cr 
+#' }
+#'
+#' ## Power
+#'
+#' Power metrics are produced if `extra_output = "power"`. The power
+#' metrics depend on three parameters which can be set using the `control`
+#' argument of [run_assessment]. They are `target_power`, `target_trend` and
+#' `size` which have default values of 90%, 5% and 5% respectively. The metrics
+#' are \tabular{ll}{
+#'   `power_dt_obs` \tab The percentage annual increase in concentration 
+#'   detectable with `target_power` by a two-sided test at the `size`  
+#'   significance level given the observed pattern of monitoring (i.e. same 
+#'   years and number of samples per year as the time series) \cr
+#'   \tab \cr
+#'   `power_dt_seq` \tab The percentage annual increase in concentration 
+#'   detectable with `target_power` by a two-sided test at the `size`  
+#'   significance level assuming that any gaps in the time series have also been
+#'   monitored (i.e. sequential monitoring from `first_year_all` to `last_year`) 
+#'   \cr
+#'   \tab \cr
+#'   `power_dt_ten` \tab The percentage annual increase in concentration 
+#'   detectable with `target_power` by a two-sided test at the `size`  
+#'   significance level assuming ten years of sequential monitoring \cr
+#'   \tab \cr
+#'   `power_ny_seq` \tab The number of sequential years of monitoring required 
+#'   to detect a `target_trend` annual increase in concentration with  
+#'   `target_power` by a two-sided test at the `size` significance level \cr
+#'   \tab \cr
+#'   `power_pw_obs` \tab The power of detecting a `target_trend` annual increase 
+#'   in concentration using a two-sided test at the `size` significance level 
+#'   given the observed pattern of monitoring \cr
+#'   \tab \cr
+#'   `power_pw_seq` \tab The power of detecting a `target_trend` annual increase 
+#'   in concentration using a two-sided test at the `size` significance level 
+#'   assuming that any gaps in the time series have also been monitored \cr
+#'   \tab \cr
+#'   `power_pw_ten` \tab The power of detecting a `target_trend` annual increase 
+#'   in concentration using a two-sided test at the `size` significance level 
+#'   assuming ten years of sequential monitoring \cr
+#' }
+#' 
+#' 
+#' <br>
+#'  
+#' @section Symbologies:
+#' 
+#' ## Default symbology
 #' 
 #' `symbology = "default"` calls a pre-defined symbology that generates a 
-#' 'shape' and a 'colour' to characterise the status of each time series. Its
-#' behaviour is controlled using `symbology_control`, a named list with the 
-#' following elements:
+#' 'shape' and a 'colour' to characterise the trend and status of each time 
+#' series. Its behaviour is controlled using `symbology_control`, a named list 
+#' with the following elements:
 #'
 #' * `shape`: a list with names `none`, `mean`, `flat`, `up`, `down` giving the
 #' shape associated with each pattern of change. Here, `none` corresponds to 
@@ -275,7 +644,7 @@ ctsm.web.AC <- function(assessment_ob, classification) {
 #' names of the symbology columns in the summary table to be adjusted; this can
 #' be important if multiple symbologies are applied
 #' 
-#' @section Custom symbologies:
+#' ## Custom symbologies:
 #' 
 #' Users can apply custom symbologies by letting `symbology` be a user-supplied
 #' function of the form `fn(summary, info, control)` where:
@@ -301,13 +670,15 @@ ctsm.web.AC <- function(assessment_ob, classification) {
 #' 
 #' See the examples for more inspiration.
 #' 
-#' @section Multiple symbologies:
+#' ## Multiple symbologies:
 #' 
 #' Multiple symbologies can be applied by specifying a named list whch can be 
 #' a mixture of default symbologies and custom symbologies. `symbology_control`
 #' must then be a named list (with the same names) giving control information 
 #' for each symbology. It is important to ensure that each symbology gives 
 #' output columns with different names. See examples.
+#' 
+#' <br>
 #' 
 #' @examples
 #' 
@@ -1419,7 +1790,7 @@ group_thresholds_engine <- function(x) {
 #' @param output_dir The output directory for the assessment plots (possibly
 #'   supplied using 'file.path'). The default is the working directory. The
 #'   output directory must already exist.
-#' @param output_file An alterntive file name to override the default. This is  
+#' @param output_file An alternative file name to override the default. This is  
 #'   currently only implemented for a single report. If not supplied, the .html
 #'   extension will be added. 
 #' @param max_report The maximum number of reports that will be generated.

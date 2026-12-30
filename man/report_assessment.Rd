@@ -24,7 +24,7 @@ assessment_obj; use 'series' to identify individual timeseries.}
 supplied using 'file.path'). The default is the working directory. The
 output directory must already exist.}
 
-\item{output_file}{An alterntive file name to override the default. This is
+\item{output_file}{An alternative file name to override the default. This is
 currently only implemented for a single report. If not supplied, the .html
 extension will be added.}
 
