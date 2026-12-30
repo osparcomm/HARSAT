@@ -220,8 +220,6 @@ ctsm.web.AC <- function(assessment_ob, classification) {
 #' @param threshold_groups A list that allows thresholds that essentially 
 #'   represent the same thing (e.g. Environmental Quality Standards and 
 #'   Environmental Assessment Criteria) to be reported together. See examples.
-#' @param collapse_AC `r lifecycle::badge("deprecated")` Use `threshold_groups` 
-#'   instead.  
 #' @param extra_output A character vector specifying extra summary metrics 
 #'   to be included in the output. Currently only recognises "power" 
 #'   (`extra_output = "power"`) which gives the 
@@ -815,7 +813,6 @@ write_summary_table <- function(
   output_dir = ".", 
   export = TRUE,
   threshold_groups = NULL, 
-  collapse_AC = lifecycle::deprecated(), 
   extra_output = NULL, 
   symbology = NULL, 
   symbology_control = list(),
@@ -823,15 +820,7 @@ write_summary_table <- function(
   timestamp = FALSE, 
   append = FALSE) {
 
-  if (lifecycle::is_present(collapse_AC)) {
-    lifecycle::deprecate_warn(
-      "1.0.4", 
-      "write_summary_table(collapse_AC)", 
-      "write_summary_table(threshold_groups)")
-      threshold_groups <- collapse_AC
-  }
-  
-  
+
   # get summary from assessment, combine with timeseries object, and rename
   # variables into more reader_friendly form
   

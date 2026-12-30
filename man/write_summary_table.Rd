@@ -10,7 +10,6 @@ write_summary_table(
   output_dir = ".",
   export = TRUE,
   threshold_groups = NULL,
-  collapse_AC = lifecycle::deprecated(),
   extra_output = NULL,
   symbology = NULL,
   symbology_control = list(),
@@ -42,9 +41,6 @@ to a csv file).}
 \item{threshold_groups}{A list that allows thresholds that essentially
 represent the same thing (e.g. Environmental Quality Standards and
 Environmental Assessment Criteria) to be reported together. See examples.}
-
-\item{collapse_AC}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#deprecated}{\figure{lifecycle-deprecated.svg}{options: alt='[Deprecated]'}}}{\strong{[Deprecated]}} Use \code{threshold_groups}
-instead.}
 
 \item{extra_output}{A character vector specifying extra summary metrics
 to be included in the output. Currently only recognises "power"

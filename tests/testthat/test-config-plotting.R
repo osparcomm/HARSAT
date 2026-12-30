@@ -90,8 +90,7 @@ test_that('plotting works with configurations', {
         output_dir = My_output_dir,
         export = TRUE,
         determinandGroups = NULL,
-        symbology = NULL,
-        collapse_AC = NULL
+        symbology = NULL
     )
 
     ## Check data files
@@ -110,7 +109,6 @@ test_that('plotting works with configurations', {
         export = TRUE,
         determinandGroups = NULL,
         symbology = NULL,
-        collapse_AC = NULL,
         append = TRUE
     )
 
